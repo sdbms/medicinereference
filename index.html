@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F766E" />
+  <meta name="description" content="Shoubra Clinics — Clean, offline-first Egyptian clinical medicine reference for senior physicians in Cairo." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Shoubra Clinics" />
+  <title>Shoubra Clinics — Medical Reference</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- ==================================================================== -->
+  <!-- TOP PROMINENT HEADER BAR (Appears on every screen)                   -->
+  <!-- ==================================================================== -->
+  <header class="site-header" role="banner">
+    <div class="header-inner">
+      <button type="button" id="brandHomeBtn" class="brand-lockup" aria-label="Return to Shoubra Clinics Home Categories">
+        <span class="brand-icon" aria-hidden="true">
+          <!-- Crisp Medical Cross & Staff Emblem -->
+          <svg viewBox="0 0 48 48" width="42" height="42" focusable="false">
+            <rect x="2" y="2" width="44" height="44" rx="10" fill="#0F766E" />
+            <path d="M19 10h10v9h9v10h-9v9H19v-9h-9V19h9v-9z" fill="#FFFFFF" />
+            <circle cx="24" cy="24" r="3.2" fill="#0F766E" />
+          </svg>
+        </span>
+        <span class="brand-text-group">
+          <span class="brand-title">Shoubra Clinics</span>
+          <span class="brand-subtitle">Cairo Medical Reference &bull; Offline Ready</span>
+        </span>
+      </button>
+
+      <!-- Text Size Adjuster (A- / A+) -->
+      <div class="text-size-panel" role="group" aria-label="Text Size Adjuster">
+        <span class="text-size-label">Text Size:</span>
+        <button type="button" id="fontDecreaseBtn" class="btn-header-scale" aria-label="Decrease text size">
+          A&minus;
+        </button>
+        <button type="button" id="fontResetBtn" class="font-scale-readout" title="Tap to reset text size to 100%" aria-label="Current text scale, tap to reset to standard">
+          100%
+        </button>
+        <button type="button" id="fontIncreaseBtn" class="btn-header-scale" aria-label="Increase text size">
+          A+
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================================================================== -->
+  <!-- TOP CONTROL BAR (Specialty Toggle, Actions, Search & Recent Strip)   -->
+  <!-- ==================================================================== -->
+  <section class="top-control-shell" aria-label="Clinic Navigation and Controls">
+    <div class="container">
+      <!-- Specialty Filter Toggle + Quick Utility Buttons -->
+      <div class="control-row-primary">
+        <div class="specialty-tabs" role="tablist" aria-label="Specialty Filter">
+          <button
+            type="button"
+            role="tab"
+            id="tab-all"
+            data-specialty="all"
+            class="specialty-tab active"
+            aria-selected="true"
+          >
+            All Medicines
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-surgery"
+            data-specialty="surgery"
+            class="specialty-tab"
+            aria-selected="false"
+          >
+            General Surgery
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-dermatology"
+            data-specialty="dermatology"
+            class="specialty-tab"
+            aria-selected="false"
+          >
+            Dermatology
+          </button>
+        </div>
+
+        <div class="utility-actions">
+          <button type="button" id="favoritesNavBtn" class="btn btn-utility btn-favorites">
+            <span class="star-glyph" aria-hidden="true">&#9733;</span>
+            <span id="favoritesBtnLabel">My Favorites (0)</span>
+          </button>
+          <button type="button" id="openAddCategoryTopBtn" class="btn btn-primary">
+            + Add New Category
+          </button>
+          <button type="button" id="openExportModalBtn" class="btn btn-utility">
+            Export / Backup Lists
+          </button>
+        </div>
+      </div>
+
+      <!-- Forgiving Search Bar -->
+      <div class="search-bar-row">
+        <label for="medicineSearchInput" class="sr-only">Search medicines or active ingredients</label>
+        <div class="search-input-wrap">
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+          </span>
+          <input
+            type="search"
+            id="medicineSearchInput"
+            class="search-input"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Optional: Type part of a medicine name or ingredient..."
+          />
+        </div>
+        <button type="button" id="clearSearchBtn" class="btn btn-clear-search">
+          Clear
+        </button>
+      </div>
+
+      <!-- Recently Viewed Horizontal Bar (Last 5 Viewed Medicines) -->
+      <div class="recent-bar" id="recentViewedBar" aria-label="Recently Viewed Medicines">
+        <span class="recent-label">Recently Viewed:</span>
+        <div class="recent-pills-wrap" id="recentPillsContainer">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================== -->
+  <!-- STATUS / TOAST BANNER (High-contrast gentle feedback)                -->
+  <!-- ==================================================================== -->
+  <div id="statusToast" class="status-toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- ==================================================================== -->
+  <!-- MAIN APPLICATION VIEWPORT                                            -->
+  <!-- ==================================================================== -->
+  <main id="mainContent" class="main-content container" role="main">
+    <!-- VIEW 1: HOME CATEGORY GRID -->
+    <section id="homeView" class="app-view" aria-labelledby="homeHeading">
+      <div id="homeIntroHeader" class="section-heading-row">
+        <div>
+          <h1 id="homeHeading" class="page-heading">Therapeutic Categories</h1>
+          <p id="homeSubheading" class="page-subheading">
+            Tap any category below to browse Egyptian pharmacy medicines in two taps.
+          </p>
+        </div>
+      </div>
+      <div id="categoryGridContainer">
+        <!-- Rendered dynamically (2-column grid + "+ Add New Category" card) -->
+      </div>
+    </section>
+
+    <!-- VIEW 2: CATEGORY MEDICINES LIST -->
+    <section id="categoryView" class="app-view" hidden aria-labelledby="activeCategoryTitle">
+      <div class="view-nav-bar">
+        <button type="button" id="backFromCategoryBtn" class="btn btn-back">
+          &larr; Back to Categories
+        </button>
+        <div class="view-nav-actions">
+          <button type="button" id="openAddMedicineBtn" class="btn btn-primary">
+            + Add Medicine to This Category
+          </button>
+        </div>
+      </div>
+
+      <div class="category-banner-card">
+        <div class="category-banner-text">
+          <div id="activeCategoryBadges" class="category-banner-badges"></div>
+          <h1 id="activeCategoryTitle" class="page-heading">Category Name</h1>
+          <p id="activeCategorySubtitle" class="page-subheading"></p>
+        </div>
+
+        <div class="list-toolbar">
+          <div class="sort-group" role="group" aria-label="List Organization">
+            <button type="button" id="sortGroupedBtn" class="btn btn-toggle active">
+              Group by Sub-Type
+            </button>
+            <button type="button" id="sortAlphaBtn" class="btn btn-toggle">
+              Alphabetical (A&ndash;Z)
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="globalSafetyToggleCategory"
+            class="btn btn-safety-switch"
+            aria-pressed="false"
+          >
+            <span class="switch-indicator" aria-hidden="true"></span>
+            <span class="safety-btn-text">Show Safety / Contraindications</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="categoryMedicinesContainer" class="medicines-list-wrap">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- VIEW 3: MY CLINIC FAVORITES -->
+    <section id="favoritesView" class="app-view" hidden aria-labelledby="favoritesHeading">
+      <div class="view-nav-bar">
+        <button type="button" id="backFromFavoritesBtn" class="btn btn-back">
+          &larr; Back to Categories
+        </button>
+        <button
+          type="button"
+          id="globalSafetyToggleFavorites"
+          class="btn btn-safety-switch"
+          aria-pressed="false"
+        >
+          <span class="switch-indicator" aria-hidden="true"></span>
+          <span class="safety-btn-text">Show Safety / Contraindications</span>
+        </button>
+      </div>
+
+      <div class="category-banner-card favorites-banner">
+        <h1 id="favoritesHeading" class="page-heading">&#9733; My Clinic Favorites</h1>
+        <p class="page-subheading">
+          Your starred medications for quick clinic prescribing. Saved permanently on this device.
+        </p>
+      </div>
+
+      <div id="favoritesListContainer" class="medicines-list-wrap">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- VIEW 4: FORGIVING INSTANT SEARCH RESULTS -->
+    <section id="searchView" class="app-view" hidden aria-labelledby="searchHeading">
+      <div class="view-nav-bar">
+        <button type="button" id="backFromSearchBtn" class="btn btn-back">
+          &larr; Back to Categories
+        </button>
+        <button
+          type="button"
+          id="globalSafetyToggleSearch"
+          class="btn btn-safety-switch"
+          aria-pressed="false"
+        >
+          <span class="switch-indicator" aria-hidden="true"></span>
+          <span class="safety-btn-text">Show Safety / Contraindications</span>
+        </button>
+      </div>
+
+      <div class="category-banner-card">
+        <h1 id="searchHeading" class="page-heading">Search Results</h1>
+        <p id="searchSubheading" class="page-subheading"></p>
+      </div>
+
+      <div id="searchResultsContainer" class="medicines-list-wrap">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <p>
+      <strong>Shoubra Clinics &mdash; Cairo, Egypt</strong> &bull; Offline Clinical Reference for Senior Physicians &bull; All preferences &amp; lists saved automatically on device.
+    </p>
+  </footer>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL 1: MEDICINE DETAIL CARD & DOSING / PERSONAL NOTE               -->
+  <!-- ==================================================================== -->
+  <div id="medicineDetailModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detailBrandTitle" hidden>
+    <div class="modal-card modal-large">
+      <div class="modal-header">
+        <div>
+          <span id="detailCategoryCrumb" class="detail-crumb"></span>
+          <h2 id="detailBrandTitle" class="modal-title">Medicine Name</h2>
+          <p id="detailActiveIngredient" class="detail-ingredient"></p>
+        </div>
+        <button type="button" id="closeDetailTopBtn" class="btn btn-modal-close" aria-label="Close details window">
+          &times; Close
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="detail-section">
+          <h3 class="detail-section-title">Available Strengths &amp; Forms in Egypt</h3>
+          <div id="detailFormsBadges" class="badges-row"></div>
+          <p id="detailStrengthsText" class="detail-body-text"></p>
+        </div>
+
+        <div class="detail-section detail-dosing-box">
+          <h3 class="detail-section-title">Standard Adult Dosing Notes</h3>
+          <p id="detailDosingText" class="detail-body-text"></p>
+        </div>
+
+        <div class="detail-section detail-alternatives-box">
+          <h3 class="detail-section-title">
+            Egyptian Market Alternatives (Same Active Ingredient)
+          </h3>
+          <p class="detail-helper-text">
+            Local commercial substitutes if the patient reports this brand is out of stock:
+          </p>
+          <div id="detailAlternativesList" class="alternatives-pills"></div>
+        </div>
+
+        <div class="detail-section">
+          <div class="detail-safety-header">
+            <h3 class="detail-section-title">Safety, Renal &amp; Pregnancy Contraindications</h3>
+            <button type="button" id="detailSafetyToggleBtn" class="btn btn-inline-toggle">
+              Show Safety Warnings
+            </button>
+          </div>
+          <div id="detailSafetyBox" class="safety-warning-box" hidden>
+            <p id="detailSafetyText" class="detail-body-text"></p>
+          </div>
+        </div>
+
+        <div class="detail-section detail-note-box">
+          <label for="doctorNoteInput" class="detail-section-title">
+            Doctor&rsquo;s Personal Clinic Note (Saved Locally)
+          </label>
+          <textarea
+            id="doctorNoteInput"
+            class="form-textarea"
+            rows="3"
+            placeholder="Optional: Write your preferred regimen, pharmacy note, or surgical reminder here..."
+          ></textarea>
+          <div class="note-actions-row">
+            <button type="button" id="saveDoctorNoteBtn" class="btn btn-primary">
+              Save Personal Note
+            </button>
+            <span id="noteSavedStatus" class="note-saved-status" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="detailFavoriteBtn" class="btn btn-favorite-large">
+          &#9733; Save to Favorites
+        </button>
+        <button type="button" id="closeDetailBottomBtn" class="btn btn-back">
+          &larr; Close Medicine Card
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL 2: SMART "+ ADD NEW CATEGORY" (3-STEP ASSISTED FLOW)           -->
+  <!-- ==================================================================== -->
+  <div id="addCategoryModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addCategoryTitle" hidden>
+    <div class="modal-card modal-large">
+      <div class="modal-header">
+        <div>
+          <span id="addCategoryStepBadge" class="step-badge">Step 1 of 3</span>
+          <h2 id="addCategoryTitle" class="modal-title">Add New Medicine Category</h2>
+        </div>
+        <button type="button" id="closeAddCategoryBtn" class="btn btn-modal-close">
+          &times; Cancel
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- STEP 1: Forgiving Input & Quick Clinical Suggestions -->
+        <div id="addCatStep1">
+          <label for="newCategoryQueryInput" class="form-label-large">
+            What type of medicines would you like to add?
+          </label>
+          <p class="form-helper-text">
+            Type any medical category, symptom, or informal term (even partial words or approximate spelling), or tap one of the quick suggestions below:
+          </p>
+
+          <div class="step1-input-row">
+            <input
+              type="text"
+              id="newCategoryQueryInput"
+              class="form-input-large"
+              autocomplete="off"
+              placeholder="e.g., Antihypertensives, blood pressure, diabetes, muscle spasm..."
+            />
+            <button type="button" id="step1ContinueBtn" class="btn btn-primary">
+              Find Category &rarr;
+            </button>
+          </div>
+          <p id="step1ValidationMsg" class="validation-msg" hidden></p>
+
+          <div class="quick-chips-section">
+            <h3 class="sub-label">Common Clinical Suggestions (Tap to Select):</h3>
+            <div id="categorySuggestionChips" class="suggestion-chips-grid">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 2: Gentle Clarification ("Did you mean...?") -->
+        <div id="addCatStep2" hidden>
+          <h3 id="step2PromptHeading" class="form-label-large">
+            Did you mean one of these medical categories?
+          </h3>
+          <p id="step2PromptSubtext" class="form-helper-text">
+            Tap a card below to confirm and automatically populate authentic Egyptian market medicines:
+          </p>
+
+          <div id="step2CandidatesContainer" class="clarification-cards-list">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div class="step-nav-footer">
+            <button type="button" id="step2BackBtn" class="btn btn-back">
+              &larr; Back to Edit Input
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 3: Automatic Fetching Confirmation -->
+        <div id="addCatStep3" hidden>
+          <div class="success-banner-box">
+            <h3 id="step3SuccessHeading" class="form-label-large">
+              Category Added &amp; Populated!
+            </h3>
+            <p id="step3SuccessSubtext" class="form-helper-text"></p>
+          </div>
+
+          <div id="step3PopulatedPreview" class="populated-preview-list">
+            <!-- Populated medicines preview -->
+          </div>
+
+          <div class="step-nav-footer step3-actions">
+            <button type="button" id="step3OpenCategoryBtn" class="btn btn-primary">
+              Open New Category Now &rarr;
+            </button>
+            <button type="button" id="step3DoneHomeBtn" class="btn btn-back">
+              Return to Home Grid
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL 3: "+ ADD MEDICINE TO THIS CATEGORY"                           -->
+  <!-- ==================================================================== -->
+  <div id="addMedicineModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addMedicineModalTitle" hidden>
+    <div class="modal-card modal-large">
+      <div class="modal-header">
+        <div>
+          <span id="addMedCategoryCrumb" class="detail-crumb"></span>
+          <h2 id="addMedicineModalTitle" class="modal-title">Add Medicine to Category</h2>
+        </div>
+        <button type="button" id="closeAddMedicineBtn" class="btn btn-modal-close">
+          &times; Cancel
+        </button>
+      </div>
+
+      <form id="addMedicineForm" class="modal-body" novalidate>
+        <div class="form-group">
+          <label for="medBrandInput" class="form-label">
+            Egyptian Commercial Brand Name <span class="req-tag">(Required)</span>
+          </label>
+          <input
+            type="text"
+            id="medBrandInput"
+            class="form-input-large"
+            required
+            placeholder="e.g., Curam 1g or Dalacin C 300mg"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="medIngredientInput" class="form-label">
+            Active Ingredient <span class="req-tag">(Required)</span>
+          </label>
+          <input
+            type="text"
+            id="medIngredientInput"
+            class="form-input-large"
+            required
+            placeholder="e.g., Amoxicillin + Clavulanic Acid or Clindamycin"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Available Forms in Egypt (Tap all that apply)</label>
+          <div id="medFormsSelector" class="form-chips-selector">
+            <!-- Form toggle buttons -->
+          </div>
+        </div>
+
+        <div class="form-row-two">
+          <div class="form-group">
+            <label for="medSubGroupInput" class="form-label">Sub-Type / Group Label</label>
+            <input
+              type="text"
+              id="medSubGroupInput"
+              class="form-input-large"
+              placeholder="e.g., Oral Capsules or Clinic Additions"
+            />
+          </div>
+          <div class="form-group">
+            <label for="medStrengthsInput" class="form-label">Available Strengths</label>
+            <input
+              type="text"
+              id="medStrengthsInput"
+              class="form-input-large"
+              placeholder="e.g., 300mg Capsules, 600mg Ampoule"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="medAlternativesInput" class="form-label">
+            Local Same-Ingredient Alternatives (Comma-separated)
+          </label>
+          <input
+            type="text"
+            id="medAlternativesInput"
+            class="form-input-large"
+            placeholder="e.g., Clindam 300mg, Alfaclindamycin"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="medDosingInput" class="form-label">Standard Adult Dosing Notes</label>
+          <textarea
+            id="medDosingInput"
+            class="form-textarea"
+            rows="2"
+            placeholder="e.g., 1 capsule every 8 hours with a full glass of water."
+          ></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="medSafetyInput" class="form-label">Safety / Contraindications (Optional)</label>
+          <textarea
+            id="medSafetyInput"
+            class="form-textarea"
+            rows="2"
+            placeholder="e.g., Discontinue if severe diarrhea occurs; caution in colitis history."
+          ></textarea>
+        </div>
+
+        <p id="addMedErrorMsg" class="validation-msg" hidden></p>
+
+        <div class="modal-footer form-modal-footer">
+          <button type="submit" class="btn btn-primary">
+            Save Medicine to Category
+          </button>
+          <button type="button" id="cancelAddMedicineBtn" class="btn btn-back">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL 4: EXPORT / BACKUP & RESTORE LISTS                             -->
+  <!-- ==================================================================== -->
+  <div id="exportBackupModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="exportModalTitle" class="modal-title">Export / Backup Clinic Lists</h2>
+        <button type="button" id="closeExportModalBtn" class="btn btn-modal-close">
+          &times; Close
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p class="detail-body-text">
+          Save a copy of your starred Favorites, Custom Categories, Added Medicines, and Personal Dosing Notes to keep safely or transfer to another tablet or phone.
+        </p>
+
+        <div id="exportSummaryBox" class="export-summary-box">
+          <!-- Counts summary -->
+        </div>
+
+        <div class="export-buttons-stack">
+          <button type="button" id="downloadJsonBackupBtn" class="btn btn-primary btn-full">
+            &#11015; Download Full Backup File (.json)
+          </button>
+          <button type="button" id="downloadTxtSummaryBtn" class="btn btn-utility btn-full">
+            &#128196; Download Printable Readable List (.txt)
+          </button>
+        </div>
+
+        <hr class="modal-divider" />
+
+        <div class="restore-section">
+          <h3 class="detail-section-title">Restore From a Previous Backup (.json)</h3>
+          <p class="form-helper-text">
+            Have an existing Shoubra Clinics JSON backup file? Select it below to restore your lists:
+          </p>
+          <label for="importBackupFileInput" class="btn btn-back btn-file-label">
+            Choose Backup File (.json) to Restore
+          </label>
+          <input type="file" id="importBackupFileInput" accept=".json,application/json" hidden />
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="closeExportBottomBtn" class="btn btn-back">
+          &larr; Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

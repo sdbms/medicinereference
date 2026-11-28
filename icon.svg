@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Shoubra Clinics Medical Cross">
+  <rect width="128" height="128" rx="24" fill="#0F766E"/>
+  <rect x="8" y="8" width="112" height="112" rx="18" fill="none" stroke="#99F6E4" stroke-width="4" stroke-opacity="0.45"/>
+  <path d="M50 26h28v24h24v28H78v24H50V78H26V50h24V26z" fill="#FFFFFF"/>
+</svg>

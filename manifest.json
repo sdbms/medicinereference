@@ -1,0 +1,19 @@
+{
+  "name": "Shoubra Clinics — Medical Reference",
+  "short_name": "Shoubra Clinics",
+  "description": "Clean, offline-first Egyptian clinical medicine reference for Shoubra Clinics, Cairo.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F766E",
+  "orientation": "any",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
