@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shoubra-clinics-v2';
+const CACHE_NAME = 'shoubra-clinics-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -31,22 +31,22 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-first with instant offline cache fallback so updates appear immediately
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const copy = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return networkResponse;
+    fetch(event.request)
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200) {
+          const copy = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return networkResponse;
+      })
+      .catch(() =>
+        caches.match(event.request).then((cachedResponse) => {
+          return cachedResponse || caches.match('./index.html');
         })
-        .catch(() => caches.match('./index.html'));
-    })
+      )
   );
 });

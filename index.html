@@ -96,7 +96,10 @@
             <span class="star-glyph" aria-hidden="true">&#9733;</span>
             <span id="favoritesBtnLabel">My Favorites (0)</span>
           </button>
-          <button type="button" id="openAddCategoryTopBtn" class="btn btn-primary">
+          <button type="button" id="openAddMedicineTopBtn" class="btn btn-primary">
+            + Add New Medicine
+          </button>
+          <button type="button" id="openAddCategoryTopBtn" class="btn btn-teal-outline">
             + Add New Category
           </button>
           <button type="button" id="openExportModalBtn" class="btn btn-utility">
@@ -170,6 +173,9 @@
           &larr; Back to Categories
         </button>
         <div class="view-nav-actions">
+          <button type="button" id="toggleActiveCatFavBtn" class="btn btn-favorites">
+            &#9734; Save Category to Favorites
+          </button>
           <button type="button" id="openAddMedicineBtn" class="btn btn-primary">
             + Add Medicine to This Category
           </button>
@@ -216,21 +222,26 @@
         <button type="button" id="backFromFavoritesBtn" class="btn btn-back">
           &larr; Back to Categories
         </button>
-        <button
-          type="button"
-          id="globalSafetyToggleFavorites"
-          class="btn btn-safety-switch"
-          aria-pressed="false"
-        >
-          <span class="switch-indicator" aria-hidden="true"></span>
-          <span class="safety-btn-text">Show Safety / Contraindications</span>
-        </button>
+        <div class="view-nav-actions">
+          <button type="button" id="openAddFavCategoryBtn" class="btn btn-primary">
+            + Add Custom Favorite Category
+          </button>
+          <button
+            type="button"
+            id="globalSafetyToggleFavorites"
+            class="btn btn-safety-switch"
+            aria-pressed="false"
+          >
+            <span class="switch-indicator" aria-hidden="true"></span>
+            <span class="safety-btn-text">Show Safety / Contraindications</span>
+          </button>
+        </div>
       </div>
 
       <div class="category-banner-card favorites-banner">
         <h1 id="favoritesHeading" class="page-heading">&#9733; My Clinic Favorites</h1>
         <p class="page-subheading">
-          Your starred medications for quick clinic prescribing. Saved permanently on this device.
+          Your favorite custom categories and starred individual medications &mdash; saved permanently on this device.
         </p>
       </div>
 
@@ -372,28 +383,42 @@
         <!-- STEP 1: Forgiving Input & Quick Clinical Suggestions -->
         <div id="addCatStep1">
           <label for="newCategoryQueryInput" class="form-label-large">
-            What type of medicines would you like to add?
+            What category or custom list would you like to add?
           </label>
           <p class="form-helper-text">
-            Type any medical category, symptom, or informal term (even partial words or approximate spelling), or tap one of the quick suggestions below:
+            Type your own custom category name (e.g., <em>&ldquo;My Post-Op Kit&rdquo;</em> or <em>&ldquo;Clinic Dermatology Routine&rdquo;</em>), or type/tap a medical class to auto-fetch Egyptian medicines:
           </p>
 
-          <div class="step1-input-row">
-            <input
-              type="text"
-              id="newCategoryQueryInput"
-              class="form-input-large"
-              autocomplete="off"
-              placeholder="e.g., Antihypertensives, blood pressure, diabetes, muscle spasm..."
-            />
-            <button type="button" id="step1ContinueBtn" class="btn btn-primary">
-              Find Category &rarr;
+          <input
+            type="text"
+            id="newCategoryQueryInput"
+            class="form-input-large"
+            autocomplete="off"
+            placeholder="e.g., My Clinic Favorites Kit, Antihypertensives, blood pressure..."
+          />
+
+          <label class="fav-category-check-card" for="newCategoryFavCheck">
+            <input type="checkbox" id="newCategoryFavCheck" class="fav-checkbox-large" />
+            <span class="fav-check-text">
+              <strong>&#9733; Save as a Favorite Category</strong> &mdash; pins this category to the top of your Home Screen and inside <em>My Favorites</em>.
+            </span>
+          </label>
+
+          <div class="step1-buttons-row">
+            <button type="button" id="step1CustomWithMedBtn" class="btn btn-primary">
+              + Create Custom Category &amp; Add Medicine &rarr;
+            </button>
+            <button type="button" id="step1DirectCustomBtn" class="btn btn-utility">
+              + Create Empty Custom Category
+            </button>
+            <button type="button" id="step1ContinueBtn" class="btn btn-teal-outline">
+              Find &amp; Auto-Fetch Egyptian Medicines &rarr;
             </button>
           </div>
           <p id="step1ValidationMsg" class="validation-msg" hidden></p>
 
           <div class="quick-chips-section">
-            <h3 class="sub-label">Common Clinical Suggestions (Tap to Select):</h3>
+            <h3 class="sub-label">Or Auto-Populate a Common Clinical Category (Tap to Select):</h3>
             <div id="categorySuggestionChips" class="suggestion-chips-grid">
               <!-- Populated dynamically -->
             </div>
@@ -447,14 +472,14 @@
   </div>
 
   <!-- ==================================================================== -->
-  <!-- MODAL 3: "+ ADD MEDICINE TO THIS CATEGORY"                           -->
+  <!-- MODAL 3: "+ ADD NEW MEDICINE" (Existing Category OR New Custom Cat)  -->
   <!-- ==================================================================== -->
   <div id="addMedicineModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addMedicineModalTitle" hidden>
     <div class="modal-card modal-large">
       <div class="modal-header">
         <div>
           <span id="addMedCategoryCrumb" class="detail-crumb"></span>
-          <h2 id="addMedicineModalTitle" class="modal-title">Add Medicine to Category</h2>
+          <h2 id="addMedicineModalTitle" class="modal-title">Add New Medicine</h2>
         </div>
         <button type="button" id="closeAddMedicineBtn" class="btn btn-modal-close">
           &times; Cancel
@@ -462,34 +487,95 @@
       </div>
 
       <form id="addMedicineForm" class="modal-body" novalidate>
+        <!-- Category Mode Selector: Existing Category OR New Custom Category -->
+        <div class="cat-mode-box">
+          <span class="form-label">
+            1. Where would you like to place this medicine?
+          </span>
+          <div class="cat-mode-tabs" role="group" aria-label="Category Destination Mode">
+            <button
+              type="button"
+              id="medCatModeExistingBtn"
+              class="btn btn-toggle active"
+            >
+              Under an Existing Category
+            </button>
+            <button
+              type="button"
+              id="medCatModeNewBtn"
+              class="btn btn-toggle"
+            >
+              + Create a New Custom Category
+            </button>
+          </div>
+
+          <!-- Option A: Existing Category Dropdown -->
+          <div id="existingCatFieldWrap" class="cat-mode-panel">
+            <label for="medCategorySelect" class="form-label">
+              Select Existing Category <span class="req-tag">(Required)</span>
+            </label>
+            <select id="medCategorySelect" class="form-select-large">
+              <!-- Populated dynamically with all categories + "+ Create New Custom Category..." -->
+            </select>
+          </div>
+
+          <!-- Option B: Brand-New Custom Category Inline Creator -->
+          <div id="newCustomCatFieldWrap" class="cat-mode-panel" hidden>
+            <div class="form-row-two">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="medNewCategoryNameInput" class="form-label">
+                  New Custom Category Name <span class="req-tag">(Required)</span>
+                </label>
+                <input
+                  type="text"
+                  id="medNewCategoryNameInput"
+                  class="form-input-large"
+                  placeholder="e.g., Hair Loss & Trichology, Scar Gels, Rep Samples..."
+                />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="medNewCategorySpecialtySelect" class="form-label">
+                  Specialty Filter Tag
+                </label>
+                <select id="medNewCategorySpecialtySelect" class="form-select-large">
+                  <option value="both">Both (Surgery &amp; Dermatology)</option>
+                  <option value="surgery">General Surgery</option>
+                  <option value="dermatology">Dermatology</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="form-group">
           <label for="medBrandInput" class="form-label">
-            Egyptian Commercial Brand Name <span class="req-tag">(Required)</span>
+            2. Egyptian Commercial Brand Name <span class="req-tag">(Required)</span>
           </label>
           <input
             type="text"
             id="medBrandInput"
             class="form-input-large"
             required
-            placeholder="e.g., Curam 1g or Dalacin C 300mg"
+            placeholder="e.g., Panthoderm Cream, Curam 1g, or new Med Rep brand..."
           />
         </div>
 
         <div class="form-group">
           <label for="medIngredientInput" class="form-label">
-            Active Ingredient <span class="req-tag">(Required)</span>
+            3. Active Ingredient <span class="form-optional-hint">(Type or pick to auto-link local substitutes)</span>
           </label>
           <input
             type="text"
             id="medIngredientInput"
+            list="existingIngredientsDatalist"
             class="form-input-large"
-            required
-            placeholder="e.g., Amoxicillin + Clavulanic Acid or Clindamycin"
+            placeholder="e.g., Dexpanthenol, Amoxicillin + Clavulanic Acid, Clindamycin..."
           />
+          <datalist id="existingIngredientsDatalist"></datalist>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Available Forms in Egypt (Tap all that apply)</label>
+          <label class="form-label">4. Available Forms in Egypt (Tap all that apply)</label>
           <div id="medFormsSelector" class="form-chips-selector">
             <!-- Form toggle buttons -->
           </div>
@@ -497,44 +583,44 @@
 
         <div class="form-row-two">
           <div class="form-group">
-            <label for="medSubGroupInput" class="form-label">Sub-Type / Group Label</label>
+            <label for="medSubGroupInput" class="form-label">Sub-Type / Group Label (Optional)</label>
             <input
               type="text"
               id="medSubGroupInput"
               class="form-input-large"
-              placeholder="e.g., Oral Capsules or Clinic Additions"
+              placeholder="e.g., Soothing Creams or New Additions"
             />
           </div>
           <div class="form-group">
-            <label for="medStrengthsInput" class="form-label">Available Strengths</label>
+            <label for="medStrengthsInput" class="form-label">Available Strengths (Optional)</label>
             <input
               type="text"
               id="medStrengthsInput"
               class="form-input-large"
-              placeholder="e.g., 300mg Capsules, 600mg Ampoule"
+              placeholder="e.g., 5% Cream (30g), 500mg Tablets"
             />
           </div>
         </div>
 
         <div class="form-group">
           <label for="medAlternativesInput" class="form-label">
-            Local Same-Ingredient Alternatives (Comma-separated)
+            Other Local Egyptian Substitutes (Optional, comma-separated)
           </label>
           <input
             type="text"
             id="medAlternativesInput"
             class="form-input-large"
-            placeholder="e.g., Clindam 300mg, Alfaclindamycin"
+            placeholder="e.g., Panthenol Cream, Bepanthen Cream"
           />
         </div>
 
         <div class="form-group">
-          <label for="medDosingInput" class="form-label">Standard Adult Dosing Notes</label>
+          <label for="medDosingInput" class="form-label">Standard Adult Dosing / Medical Rep Notes (Optional)</label>
           <textarea
             id="medDosingInput"
             class="form-textarea"
             rows="2"
-            placeholder="e.g., 1 capsule every 8 hours with a full glass of water."
+            placeholder="e.g., Apply thin layer twice daily — introduced by medical representative."
           ></textarea>
         </div>
 
@@ -544,15 +630,22 @@
             id="medSafetyInput"
             class="form-textarea"
             rows="2"
-            placeholder="e.g., Discontinue if severe diarrhea occurs; caution in colitis history."
+            placeholder="e.g., Avoid contact with eyes; adjust in renal impairment."
           ></textarea>
         </div>
+
+        <label class="fav-category-check-card" for="medAutoFavCheck">
+          <input type="checkbox" id="medAutoFavCheck" class="fav-checkbox-large" />
+          <span class="fav-check-text">
+            <strong>&#9733; Also Save This Medicine to My Favorites</strong> so it stays handy for upcoming clinic patients.
+          </span>
+        </label>
 
         <p id="addMedErrorMsg" class="validation-msg" hidden></p>
 
         <div class="modal-footer form-modal-footer">
-          <button type="submit" class="btn btn-primary">
-            Save Medicine to Category
+          <button type="submit" id="saveMedicineSubmitBtn" class="btn btn-primary">
+            Save Medicine
           </button>
           <button type="button" id="cancelAddMedicineBtn" class="btn btn-back">
             Cancel

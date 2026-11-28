@@ -33,6 +33,7 @@
     sortMode: 'grouped', // 'grouped' | 'alpha'
     showGlobalSafety: false, // Hidden by default per clinical requirement
     favorites: [], // Array of medicine IDs
+    favoriteCategories: [], // Array of favorite category IDs (custom or built-in)
     recentlyViewed: [], // Last 5 medicine IDs (most recent first)
     customCategories: [], // Categories added via "+ Add New Category"
     customMedicinesByCategory: {}, // { [categoryId]: [medicineObj, ...] }
@@ -48,6 +49,7 @@
   let newlyCreatedCategoryId = null;
   let expandedSafetySet = new Set();
   let selectedAddMedForms = new Set(['Tablets']);
+  let addMedCategoryMode = 'existing'; // 'existing' | 'new'
   let toastTimer = null;
 
   // ==========================================================================
@@ -74,6 +76,9 @@
           : 'grouped',
         showGlobalSafety: Boolean(parsed.showGlobalSafety),
         favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+        favoriteCategories: Array.isArray(parsed.favoriteCategories)
+          ? parsed.favoriteCategories
+          : [],
         recentlyViewed: Array.isArray(parsed.recentlyViewed)
           ? parsed.recentlyViewed.slice(0, 5)
           : [],
@@ -409,12 +414,16 @@
       btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
     });
 
-    // Favorites button count
-    const validFavIds = state.favorites.filter((id) => Boolean(findMedicineById(id)));
+    // Favorites button count (favorite categories + favorite individual medicines)
+    const validFavMedIds = state.favorites.filter((id) => Boolean(findMedicineById(id)));
+    const validFavCatIds = state.favoriteCategories.filter((id) =>
+      Boolean(findCategoryById(id))
+    );
+    const totalFavs = validFavMedIds.length + validFavCatIds.length;
     const favLabel = document.getElementById('favoritesBtnLabel');
     const favBtn = document.getElementById('favoritesNavBtn');
     if (favLabel) {
-      favLabel.textContent = `My Favorites (${validFavIds.length})`;
+      favLabel.textContent = `My Favorites (${totalFavs})`;
     }
     if (favBtn) {
       favBtn.classList.toggle('active-view', currentView === 'favorites');
@@ -504,11 +513,15 @@
 
   function buildCategoryCardHtml(cat, isPrioritized, specialtyLabel) {
     const medCount = cat.medicines.length;
+    const isFavCat = state.favoriteCategories.includes(cat.id);
     const sampleNames = cat.medicines
       .slice(0, 3)
       .map((m) => m.brandName.split('(')[0].trim())
       .join(', ');
 
+    const favBadge = isFavCat
+      ? '<span class="fav-cat-tag">&#9733; Favorite Category</span>'
+      : '';
     const priorityBadge = isPrioritized
       ? `<span class="priority-tag">&#9733; Priority for ${escapeHtml(specialtyLabel)}</span>`
       : '';
@@ -516,14 +529,21 @@
       ? '<span class="custom-cat-tag">Custom Category</span>'
       : '';
 
+    const cardHighlightClass = isFavCat
+      ? 'fav-cat-highlight'
+      : isPrioritized
+      ? 'priority-highlight'
+      : '';
+
     return `
-      <button
-        type="button"
-        class="category-card ${isPrioritized ? 'priority-highlight' : ''}"
-        data-open-category="${escapeHtml(cat.id)}"
-      >
-        <div>
-          <div>${priorityBadge}${customBadge}</div>
+      <article class="category-card ${cardHighlightClass}">
+        <button
+          type="button"
+          class="cat-card-open-area"
+          data-open-category="${escapeHtml(cat.id)}"
+          aria-label="Open category ${escapeHtml(cat.title)}"
+        >
+          <div>${favBadge}${priorityBadge}${customBadge}</div>
           <div class="cat-card-top">
             <div class="cat-title-wrap">
               <span class="cat-icon-badge" aria-hidden="true">
@@ -534,24 +554,65 @@
             <span class="cat-count-pill">${medCount} ${medCount === 1 ? 'Medicine' : 'Medicines'}</span>
           </div>
           <p class="cat-card-subtitle">${escapeHtml(cat.subtitle || 'Egyptian commercial brands & substitutes')}</p>
-        </div>
+        </button>
         <div class="cat-card-footer">
           <span class="cat-sample-drugs">
-            ${sampleNames ? `Includes: ${escapeHtml(sampleNames)}...` : 'Tap to view or add medicines'}
+            ${sampleNames ? `Includes: ${escapeHtml(sampleNames)}...` : 'Tap to open or add medicines'}
           </span>
-          <span class="cat-open-cue">Open &rarr;</span>
+          <div class="cat-footer-actions">
+            <button
+              type="button"
+              class="btn-fav-cat ${isFavCat ? 'is-saved' : ''}"
+              data-toggle-fav-cat="${escapeHtml(cat.id)}"
+              aria-pressed="${isFavCat ? 'true' : 'false'}"
+            >
+              <span aria-hidden="true">${isFavCat ? '&#9733;' : '&#9734;'}</span>
+              <span>${isFavCat ? 'Favorite' : 'Fav'}</span>
+            </button>
+            <button
+              type="button"
+              class="cat-card-open-area"
+              style="width:auto;"
+              data-open-category="${escapeHtml(cat.id)}"
+            >
+              <span class="cat-open-cue">Open &rarr;</span>
+            </button>
+          </div>
         </div>
+      </article>
+    `;
+  }
+
+  function buildAddMedicineGridCardHtml() {
+    return `
+      <button type="button" class="category-card category-card-add" id="gridAddMedicineCardBtn">
+        <span class="add-card-plus" aria-hidden="true">+</span>
+        <span class="add-card-title">+ Add New Medicine</span>
+        <span class="add-card-desc">
+          New brand from a medical rep? Add it under any existing category or create a new custom category in one step.
+        </span>
       </button>
     `;
   }
 
-  function buildAddCategoryCardHtml() {
+  function buildAddCategoryCardHtml(asFavorite = false) {
+    if (asFavorite) {
+      return `
+        <button type="button" class="category-card category-card-add" data-open-add-fav-cat="true">
+          <span class="add-card-plus" aria-hidden="true">+</span>
+          <span class="add-card-title">+ Add Custom Favorite Category</span>
+          <span class="add-card-desc">
+            Create your own custom clinic category (e.g., Post-Op Kit or Go-To Routine) and pin it to Favorites.
+          </span>
+        </button>
+      `;
+    }
     return `
       <button type="button" class="category-card category-card-add" id="gridAddCategoryCardBtn">
         <span class="add-card-plus" aria-hidden="true">+</span>
         <span class="add-card-title">+ Add New Category</span>
         <span class="add-card-desc">
-          Expand your clinic reference with antihypertensives, antidiabetics, muscle relaxants, or any custom class.
+          Create a custom favorite category or auto-populate antihypertensives, antidiabetics, muscle relaxants &amp; more.
         </span>
       </button>
     `;
@@ -564,20 +625,46 @@
     if (!container) return;
 
     const allCats = getAllCategories();
+    const favCats = state.favoriteCategories
+      .map((id) => allCats.find((c) => c.id === id))
+      .filter(Boolean);
+
+    const favSectionHtml =
+      favCats.length > 0
+        ? `
+        <div class="fav-section-block">
+          <div class="favorite-group-header">
+            <span>&#9733; My Favorite Categories (${favCats.length})</span>
+            <button type="button" class="btn btn-utility" data-open-add-fav-cat="true">
+              + Add Custom Favorite Category
+            </button>
+          </div>
+          <div class="category-grid">
+            ${favCats.map((cat) => buildCategoryCardHtml(cat, false, '')).join('')}
+          </div>
+        </div>
+      `
+        : '';
 
     if (state.specialty === 'all') {
       heading.textContent = 'All Therapeutic Categories';
       subheading.textContent =
         'Tap any category card below to view Egyptian commercial brand names, active ingredients, and substitutes.';
 
-      const cardsHtml = allCats
+      const remainingCats = allCats.filter(
+        (c) => !state.favoriteCategories.includes(c.id)
+      );
+      const cardsHtml = remainingCats
         .map((cat) => buildCategoryCardHtml(cat, false, ''))
         .join('');
 
       container.innerHTML = `
+        ${favSectionHtml}
+        ${favCats.length > 0 ? '<h2 class="secondary-group-header">All Clinic Categories</h2>' : ''}
         <div class="category-grid">
           ${cardsHtml}
-          ${buildAddCategoryCardHtml()}
+          ${buildAddMedicineGridCardHtml()}
+          ${buildAddCategoryCardHtml(false)}
         </div>
       `;
       return;
@@ -588,10 +675,13 @@
     heading.textContent = `${specialtyLabel} — Clinic Reference`;
     subheading.textContent = `Categories most frequently prescribed in ${specialtyLabel} are highlighted at the top; all other clinic categories remain below.`;
 
-    const priorityCats = allCats.filter((c) =>
+    const nonFavCats = allCats.filter(
+      (c) => !state.favoriteCategories.includes(c.id)
+    );
+    const priorityCats = nonFavCats.filter((c) =>
       (c.specialties || []).includes(state.specialty)
     );
-    const otherCats = allCats.filter(
+    const otherCats = nonFavCats.filter(
       (c) => !(c.specialties || []).includes(state.specialty)
     );
 
@@ -603,6 +693,7 @@
       .join('');
 
     container.innerHTML = `
+      ${favSectionHtml}
       <div class="priority-group-header">
         <span>&#9733; Highlighted for ${escapeHtml(specialtyLabel)} (${priorityCats.length} Categories)</span>
       </div>
@@ -613,7 +704,8 @@
       <h2 class="secondary-group-header">Other Available Clinic Categories</h2>
       <div class="category-grid">
         ${otherHtml}
-        ${buildAddCategoryCardHtml()}
+        ${buildAddMedicineGridCardHtml()}
+        ${buildAddCategoryCardHtml(false)}
       </div>
     `;
   }
@@ -689,13 +781,22 @@
           <span class="drawer-label">
             &#8644; Local Egyptian Substitutes (Same Active Ingredient):
           </span>
-          ${
-            alternatives.length > 0
-              ? `<div class="alternatives-pills">
-                  ${alternatives.map((a) => `<span class="alt-pill">${escapeHtml(a)}</span>`).join('')}
-                 </div>`
-              : '<span class="alt-empty-inline">None listed yet</span>'
-          }
+          <div class="alternatives-pills">
+            ${
+              alternatives.length > 0
+                ? alternatives
+                    .map((a) => `<span class="alt-pill">${escapeHtml(a)}</span>`)
+                    .join('')
+                : '<span class="alt-empty-inline">None listed yet</span>'
+            }
+            <button
+              type="button"
+              class="btn-add-sub-pill"
+              data-add-same-ingredient="${escapeHtml(med.id)}"
+            >
+              + Add New Brand
+            </button>
+          </div>
         </div>
 
         <div class="med-card-actions-bar">
@@ -771,13 +872,29 @@
     document.getElementById('activeCategorySubtitle').textContent =
       `${cat.subtitle || ''} • ${cat.medicines.length} ${cat.medicines.length === 1 ? 'Medicine' : 'Medicines'} in Egypt`;
 
-    // Badges
+    // Badges & Category Favorite Toggle
+    const isFavCat = state.favoriteCategories.includes(cat.id);
+    const activeCatFavBtn = document.getElementById('toggleActiveCatFavBtn');
+    if (activeCatFavBtn) {
+      activeCatFavBtn.classList.toggle('active-view', isFavCat);
+      activeCatFavBtn.setAttribute('aria-pressed', isFavCat ? 'true' : 'false');
+      activeCatFavBtn.innerHTML = isFavCat
+        ? '<span class="star-glyph" aria-hidden="true">&#9733;</span><span>Favorite Category (Saved)</span>'
+        : '<span class="star-glyph" aria-hidden="true">&#9734;</span><span>Save Category to Favorites</span>';
+    }
+
     const badgesEl = document.getElementById('activeCategoryBadges');
-    const specBadges = (cat.specialties || []).map((sp) =>
-      sp === 'surgery'
-        ? '<span class="priority-tag">General Surgery</span>'
-        : '<span class="priority-tag">Dermatology</span>'
-    );
+    const specBadges = [];
+    if (isFavCat) {
+      specBadges.push('<span class="fav-cat-tag">&#9733; Favorite Category</span>');
+    }
+    (cat.specialties || []).forEach((sp) => {
+      specBadges.push(
+        sp === 'surgery'
+          ? '<span class="priority-tag">General Surgery</span>'
+          : '<span class="priority-tag">Dermatology</span>'
+      );
+    });
     if (cat.isCustom) {
       specBadges.push('<span class="custom-cat-tag">Custom Added Category</span>');
     }
@@ -792,13 +909,30 @@
       .classList.toggle('active', state.sortMode === 'alpha');
 
     const container = document.getElementById('categoryMedicinesContainer');
+    const bottomAddButtonHtml = `
+      <button
+        type="button"
+        class="add-med-bottom-card"
+        data-open-add-med-cat="${escapeHtml(cat.id)}"
+      >
+        <span>+ Add Another Medicine to &ldquo;${escapeHtml(cat.title)}&rdquo;</span>
+      </button>
+    `;
+
     if (cat.medicines.length === 0) {
       container.innerHTML = `
         <div class="empty-state-box">
           <h2 class="empty-state-title">No Medicines Added Yet</h2>
           <p class="empty-state-text">
-            Tap <strong>&ldquo;+ Add Medicine to This Category&rdquo;</strong> above to add your preferred Egyptian brands.
+            Tap below or above to manually add your preferred Egyptian commercial brands to this category.
           </p>
+          <button
+            type="button"
+            class="btn btn-primary"
+            data-open-add-med-cat="${escapeHtml(cat.id)}"
+          >
+            + Add Medicine to &ldquo;${escapeHtml(cat.title)}&rdquo;
+          </button>
         </div>
       `;
       return;
@@ -812,6 +946,7 @@
         <div class="medicines-cards-stack">
           ${sorted.map((m) => buildMedicineCardHtml(m)).join('')}
         </div>
+        ${bottomAddButtonHtml}
       `;
     } else {
       // Grouped by pharmacological sub-type
@@ -833,7 +968,7 @@
           </div>
         `;
       });
-      container.innerHTML = html;
+      container.innerHTML = html + bottomAddButtonHtml;
     }
   }
 
@@ -843,34 +978,55 @@
 
   function renderFavoritesView() {
     const container = document.getElementById('favoritesListContainer');
+    const allCats = getAllCategories();
+    const favCats = state.favoriteCategories
+      .map((id) => allCats.find((c) => c.id === id))
+      .filter(Boolean);
     const favMeds = state.favorites
       .map((id) => findMedicineById(id))
       .filter(Boolean);
 
+    const favCatsHtml = `
+      <div class="fav-section-block">
+        <div class="favorite-group-header">
+          <span>&#9733; My Favorite Categories (${favCats.length})</span>
+        </div>
+        <div class="category-grid">
+          ${favCats.map((cat) => buildCategoryCardHtml(cat, false, '')).join('')}
+          ${buildAddCategoryCardHtml(true)}
+        </div>
+      </div>
+    `;
+
+    let favMedsHtml = '';
     if (favMeds.length === 0) {
-      container.innerHTML = `
+      favMedsHtml = `
+        <h2 class="secondary-group-header">&#9733; Starred Individual Medicines (0)</h2>
         <div class="empty-state-box">
-          <h2 class="empty-state-title">Your Favorites List Is Empty</h2>
+          <h3 class="empty-state-title">No Individual Medicines Starred Yet</h3>
           <p class="empty-state-text">
-            While browsing any category, tap the <strong>&ldquo;&#9734; Save&rdquo;</strong> button on the right side of any medicine card to keep your go-to clinic prescriptions here.
+            While browsing any category, tap the <strong>&ldquo;&#9734; Save&rdquo;</strong> button on the right side of any medicine card to keep individual prescriptions here as well.
           </p>
           <button type="button" class="btn btn-primary" id="emptyFavBrowseBtn">
             &larr; Browse Medicine Categories
           </button>
         </div>
       `;
-      const browseBtn = document.getElementById('emptyFavBrowseBtn');
-      if (browseBtn) {
-        browseBtn.addEventListener('click', () => switchView('home'));
-      }
-      return;
+    } else {
+      favMedsHtml = `
+        <h2 class="secondary-group-header">&#9733; Starred Individual Medicines (${favMeds.length})</h2>
+        <div class="medicines-cards-stack">
+          ${favMeds.map((m) => buildMedicineCardHtml(m, { showCategoryBadge: true })).join('')}
+        </div>
+      `;
     }
 
-    container.innerHTML = `
-      <div class="medicines-cards-stack">
-        ${favMeds.map((m) => buildMedicineCardHtml(m, { showCategoryBadge: true })).join('')}
-      </div>
-    `;
+    container.innerHTML = favCatsHtml + favMedsHtml;
+
+    const browseBtn = document.getElementById('emptyFavBrowseBtn');
+    if (browseBtn) {
+      browseBtn.addEventListener('click', () => switchView('home'));
+    }
   }
 
   // ==========================================================================
@@ -898,13 +1054,24 @@
         <div class="empty-state-box">
           <h2 class="empty-state-title">No Direct Medicine Found for &ldquo;${escapeHtml(rawQuery)}&rdquo;</h2>
           <p class="empty-state-text">
-            Would you like to add a new therapeutic category for <strong>&ldquo;${escapeHtml(rawQuery)}&rdquo;</strong> and fetch Egyptian market medicines automatically?
+            You can manually add <strong>&ldquo;${escapeHtml(rawQuery)}&rdquo;</strong> as a medicine under any category, or create a new therapeutic category:
           </p>
-          <button type="button" class="btn btn-primary" id="searchCreateCatPromptBtn">
-            + Add &ldquo;${escapeHtml(rawQuery)}&rdquo; as a New Category
-          </button>
+          <div class="empty-state-actions">
+            <button type="button" class="btn btn-primary" id="searchAddMedPromptBtn">
+              + Add &ldquo;${escapeHtml(rawQuery)}&rdquo; as a Medicine
+            </button>
+            <button type="button" class="btn btn-teal-outline" id="searchCreateCatPromptBtn">
+              + Add &ldquo;${escapeHtml(rawQuery)}&rdquo; as a New Category
+            </button>
+          </div>
         </div>
       `;
+      const addMedBtn = document.getElementById('searchAddMedPromptBtn');
+      if (addMedBtn) {
+        addMedBtn.addEventListener('click', () => {
+          openAddMedicineModal(activeCategoryId, rawQuery);
+        });
+      }
       const createBtn = document.getElementById('searchCreateCatPromptBtn');
       if (createBtn) {
         createBtn.addEventListener('click', () => {
@@ -962,6 +1129,26 @@
           : `Removed "${med.brandName}" from My Favorites.`
       );
     }
+  }
+
+  function toggleFavoriteCategory(catId) {
+    const cat = findCategoryById(catId);
+    if (!cat) return;
+    const idx = state.favoriteCategories.indexOf(catId);
+    let added = false;
+    if (idx >= 0) {
+      state.favoriteCategories.splice(idx, 1);
+    } else {
+      state.favoriteCategories.unshift(catId);
+      added = true;
+    }
+    saveState();
+    refreshCurrentView();
+    showToast(
+      added
+        ? `★ Pinned "${cat.title}" to My Favorite Categories.`
+        : `Removed "${cat.title}" from Favorite Categories.`
+    );
   }
 
   function recordRecentlyViewed(medId) {
@@ -1064,13 +1251,21 @@
     );
   }
 
-  function openAddCategoryModal(prefillText = '') {
+  function openAddCategoryModal(prefillText = '', precheckFavorite = false) {
     const modal = document.getElementById('addCategoryModal');
     const input = document.getElementById('newCategoryQueryInput');
+    const favCheck = document.getElementById('newCategoryFavCheck');
+    const modalTitle = document.getElementById('addCategoryTitle');
     const valMsg = document.getElementById('step1ValidationMsg');
 
     showAddCategoryStep(1);
     input.value = prefillText;
+    if (favCheck) favCheck.checked = Boolean(precheckFavorite);
+    if (modalTitle) {
+      modalTitle.textContent = precheckFavorite
+        ? 'Add Custom Favorite Category'
+        : 'Add New Medicine Category';
+    }
     valMsg.hidden = true;
 
     // Render quick suggestion chips
@@ -1255,10 +1450,17 @@
     showAddCategoryStep(2);
   }
 
+  function shouldMarkNewCategoryFavorite() {
+    const favCheck = document.getElementById('newCategoryFavCheck');
+    return Boolean(favCheck && favCheck.checked);
+  }
+
   function finalizeLibraryCategoryAddition(libKey) {
     const library = window.EGYPTIAN_CATEGORY_LIBRARY || [];
     const entry = library.find((e) => e.key === libKey);
     if (!entry) return;
+
+    const markFav = shouldMarkNewCategoryFavorite();
 
     // Check if already exists
     const existing = getAllCategories().find(
@@ -1267,9 +1469,17 @@
         c.title.toLowerCase() === entry.title.toLowerCase()
     );
     if (existing) {
+      if (markFav && !state.favoriteCategories.includes(existing.id)) {
+        state.favoriteCategories.unshift(existing.id);
+        saveState();
+      }
       closeAddCategoryModal();
       openCategory(existing.id);
-      showToast(`Opened existing category: "${existing.title}".`);
+      showToast(
+        markFav
+          ? `★ Pinned "${existing.title}" to Favorite Categories.`
+          : `Opened existing category: "${existing.title}".`
+      );
       return;
     }
 
@@ -1293,20 +1503,44 @@
     };
 
     state.customCategories.push(newCategory);
+    if (markFav && !state.favoriteCategories.includes(newCatId)) {
+      state.favoriteCategories.unshift(newCatId);
+    }
     saveState();
 
     newlyCreatedCategoryId = newCatId;
-    renderStep3Confirmation(newCategory);
+    renderStep3Confirmation(newCategory, markFav);
     refreshCurrentView();
   }
 
   function finalizeCustomBlankCategory(customTitle) {
+    const cleanedTitle = String(customTitle || '').trim();
+    if (!cleanedTitle) {
+      const valMsg = document.getElementById('step1ValidationMsg');
+      valMsg.textContent = 'Please enter a name for your custom category first.';
+      valMsg.hidden = false;
+      return;
+    }
+
+    const markFav = shouldMarkNewCategoryFavorite();
+    const formattedTitle =
+      cleanedTitle.charAt(0).toUpperCase() + cleanedTitle.slice(1);
+
     const existing = getAllCategories().find(
-      (c) => c.title.toLowerCase() === customTitle.toLowerCase()
+      (c) => c.title.toLowerCase() === formattedTitle.toLowerCase()
     );
     if (existing) {
+      if (markFav && !state.favoriteCategories.includes(existing.id)) {
+        state.favoriteCategories.unshift(existing.id);
+        saveState();
+      }
       closeAddCategoryModal();
       openCategory(existing.id);
+      showToast(
+        markFav
+          ? `★ Pinned "${existing.title}" to Favorite Categories.`
+          : `Opened "${existing.title}".`
+      );
       return;
     }
 
@@ -1315,30 +1549,36 @@
 
     const newCategory = {
       id: newCatId,
-      title: customTitle,
-      subtitle: 'Custom Doctor Category — Add your preferred Egyptian brands anytime',
+      title: formattedTitle,
+      subtitle: markFav
+        ? 'Doctor’s Favorite Custom Category — Add your go-to clinic brands anytime'
+        : 'Custom Doctor Category — Add your preferred Egyptian brands anytime',
       specialties: specs,
       icon: 'folder',
       medicines: []
     };
 
     state.customCategories.push(newCategory);
+    if (markFav && !state.favoriteCategories.includes(newCatId)) {
+      state.favoriteCategories.unshift(newCatId);
+    }
     saveState();
 
     newlyCreatedCategoryId = newCatId;
-    renderStep3Confirmation(newCategory);
+    renderStep3Confirmation(newCategory, markFav);
     refreshCurrentView();
   }
 
-  function renderStep3Confirmation(categoryObj) {
+  function renderStep3Confirmation(categoryObj, markedFavorite = false) {
     const heading = document.getElementById('step3SuccessHeading');
     const subtext = document.getElementById('step3SuccessSubtext');
     const preview = document.getElementById('step3PopulatedPreview');
+    const favNote = markedFavorite ? ' & Pinned to ★ My Favorites' : '';
 
     if (categoryObj.medicines.length > 0) {
-      heading.textContent = `"${categoryObj.title}" Saved with ${categoryObj.medicines.length} Egyptian Medicines!`;
+      heading.textContent = `"${categoryObj.title}" Saved with ${categoryObj.medicines.length} Egyptian Medicines${favNote}!`;
       subtext.textContent =
-        'These widely available Egyptian commercial brands have been permanently added to your Home Grid:';
+        'These widely available Egyptian commercial brands have been permanently added to your reference:';
       preview.innerHTML = categoryObj.medicines
         .map(
           (m) => `
@@ -1350,9 +1590,9 @@
         )
         .join('');
     } else {
-      heading.textContent = `Custom Category "${categoryObj.title}" Created!`;
+      heading.textContent = `Custom Category "${categoryObj.title}" Created${favNote}!`;
       subtext.textContent =
-        'Saved to your Home Grid. Open it now to add your specific Egyptian commercial brands.';
+        'Open this category now to add the exact medicines you prescribe in clinic.';
       preview.innerHTML = '';
     }
 
@@ -1360,22 +1600,151 @@
   }
 
   // ==========================================================================
-  // MODAL 3: "+ ADD MEDICINE TO THIS CATEGORY"
+  // MODAL 3: "+ ADD NEW MEDICINE" (Existing Category OR New Custom Category)
   // ==========================================================================
 
-  function openAddMedicineModal() {
-    const cat = findCategoryById(activeCategoryId);
-    if (!cat) return;
+  function setAddMedCategoryMode(mode) {
+    addMedCategoryMode = mode === 'new' ? 'new' : 'existing';
 
-    document.getElementById('addMedCategoryCrumb').textContent = `Adding to: ${cat.title}`;
+    const existingBtn = document.getElementById('medCatModeExistingBtn');
+    const newBtn = document.getElementById('medCatModeNewBtn');
+    const existingWrap = document.getElementById('existingCatFieldWrap');
+    const newWrap = document.getElementById('newCustomCatFieldWrap');
+    const submitBtn = document.getElementById('saveMedicineSubmitBtn');
+
+    if (existingBtn) existingBtn.classList.toggle('active', addMedCategoryMode === 'existing');
+    if (newBtn) newBtn.classList.toggle('active', addMedCategoryMode === 'new');
+    if (existingWrap) existingWrap.hidden = addMedCategoryMode !== 'existing';
+    if (newWrap) newWrap.hidden = addMedCategoryMode !== 'new';
+    if (submitBtn) {
+      submitBtn.textContent =
+        addMedCategoryMode === 'new'
+          ? 'Create Custom Category & Save Medicine'
+          : 'Save Medicine to Category';
+    }
+    syncAddMedCategoryCrumb();
+  }
+
+  function syncAddMedCategoryCrumb() {
+    const crumbEl = document.getElementById('addMedCategoryCrumb');
+    if (!crumbEl) return;
+
+    if (addMedCategoryMode === 'new') {
+      const customVal = (
+        document.getElementById('medNewCategoryNameInput').value || ''
+      ).trim();
+      crumbEl.textContent = customVal
+        ? `Creating New Category: ${customVal}`
+        : 'Creating New Custom Category + Medicine';
+      return;
+    }
+
+    const selectEl = document.getElementById('medCategorySelect');
+    if (!selectEl) return;
+    const chosenCat = findCategoryById(selectEl.value);
+    crumbEl.textContent = chosenCat
+      ? `Adding under: ${chosenCat.title}`
+      : 'Manual Medicine Addition';
+  }
+
+  function populateIngredientsDatalist() {
+    const dl = document.getElementById('existingIngredientsDatalist');
+    if (!dl) return;
+    const seen = new Set();
+    const ingredients = [];
+    getAllMedicinesFlat().forEach((m) => {
+      const ing = (m.activeIngredient || '').trim();
+      if (ing && !seen.has(ing.toLowerCase())) {
+        seen.add(ing.toLowerCase());
+        ingredients.push(ing);
+      }
+    });
+    ingredients.sort((a, b) => a.localeCompare(b));
+    dl.innerHTML = ingredients
+      .map((ing) => `<option value="${escapeHtml(ing)}"></option>`)
+      .join('');
+  }
+
+  function openAddMedicineModal(
+    preferredCategoryId = null,
+    prefillBrandName = '',
+    options = {}
+  ) {
+    const allCats = getAllCategories();
+    if (allCats.length === 0) return;
+
     document.getElementById('addMedicineForm').reset();
     document.getElementById('addMedErrorMsg').hidden = true;
+    populateIngredientsDatalist();
 
-    selectedAddMedForms = new Set(['Tablets']);
+    const selectEl = document.getElementById('medCategorySelect');
+    const defaultCatId =
+      preferredCategoryId && findCategoryById(preferredCategoryId)
+        ? preferredCategoryId
+        : activeCategoryId && findCategoryById(activeCategoryId)
+        ? activeCategoryId
+        : allCats[0].id;
+
+    selectEl.innerHTML =
+      allCats
+        .map((cat) => {
+          const isFav = state.favoriteCategories.includes(cat.id);
+          return `
+          <option value="${escapeHtml(cat.id)}" ${cat.id === defaultCatId ? 'selected' : ''}>
+            ${isFav ? '★ ' : ''}${escapeHtml(cat.title)}${cat.isCustom ? ' (Custom)' : ''}
+          </option>
+        `;
+        })
+        .join('') +
+      '<option value="__CREATE_NEW__">+ Create a New Custom Category...</option>';
+
+    // Pre-fill Specialty selector if doctor has an active specialty tab
+    const specSelect = document.getElementById('medNewCategorySpecialtySelect');
+    if (specSelect) {
+      specSelect.value =
+        state.specialty === 'surgery' || state.specialty === 'dermatology'
+          ? state.specialty
+          : 'both';
+    }
+
+    if (options.startInNewCategoryMode) {
+      if (options.prefillNewCategoryName) {
+        document.getElementById('medNewCategoryNameInput').value =
+          options.prefillNewCategoryName;
+      }
+      setAddMedCategoryMode('new');
+    } else {
+      setAddMedCategoryMode('existing');
+    }
+
+    if (prefillBrandName) {
+      document.getElementById('medBrandInput').value = prefillBrandName;
+    }
+    if (options.prefillIngredient) {
+      document.getElementById('medIngredientInput').value = options.prefillIngredient;
+    }
+    if (options.prefillSubGroup) {
+      document.getElementById('medSubGroupInput').value = options.prefillSubGroup;
+    }
+    if (options.prefillAlternatives) {
+      document.getElementById('medAlternativesInput').value = options.prefillAlternatives;
+    }
+
+    selectedAddMedForms = new Set(
+      Array.isArray(options.prefillForms) && options.prefillForms.length > 0
+        ? options.prefillForms
+        : ['Tablets']
+    );
     renderAddMedicineFormChips();
 
     document.getElementById('addMedicineModal').hidden = false;
-    setTimeout(() => document.getElementById('medBrandInput').focus(), 50);
+    setTimeout(() => {
+      if (addMedCategoryMode === 'new' && !options.prefillNewCategoryName) {
+        document.getElementById('medNewCategoryNameInput').focus();
+      } else {
+        document.getElementById('medBrandInput').focus();
+      }
+    }, 50);
   }
 
   function renderAddMedicineFormChips() {
@@ -1401,10 +1770,12 @@
 
   function handleSaveNewMedicine(event) {
     event.preventDefault();
-    if (!activeCategoryId) return;
 
+    const errorEl = document.getElementById('addMedErrorMsg');
     const brandName = document.getElementById('medBrandInput').value.trim();
-    const activeIngredient = document.getElementById('medIngredientInput').value.trim();
+    const rawIngredient = document.getElementById('medIngredientInput').value.trim();
+    const activeIngredient =
+      rawIngredient || 'Active Ingredient Not Specified (Clinic Addition)';
     const subGroup =
       document.getElementById('medSubGroupInput').value.trim() ||
       'Doctor Added Clinic Medicines';
@@ -1416,14 +1787,81 @@
     const contraindications =
       document.getElementById('medSafetyInput').value.trim() ||
       'Check patient allergy, renal, and hepatic profile.';
+    const autoFav = Boolean(
+      document.getElementById('medAutoFavCheck') &&
+        document.getElementById('medAutoFavCheck').checked
+    );
 
-    const errorEl = document.getElementById('addMedErrorMsg');
-    if (!brandName || !activeIngredient) {
-      errorEl.textContent =
-        'Please enter both the Egyptian Commercial Brand Name and the Active Ingredient.';
+    if (!brandName) {
+      errorEl.textContent = 'Please enter the Egyptian Commercial Brand Name.';
       errorEl.hidden = false;
+      document.getElementById('medBrandInput').focus();
       return;
     }
+
+    let targetCategoryId = '';
+    let targetCatTitle = '';
+    let createdNewCategory = false;
+
+    if (
+      addMedCategoryMode === 'new' ||
+      document.getElementById('medCategorySelect').value === '__CREATE_NEW__'
+    ) {
+      const rawNewCatName = document
+        .getElementById('medNewCategoryNameInput')
+        .value.trim();
+      if (!rawNewCatName) {
+        setAddMedCategoryMode('new');
+        errorEl.textContent =
+          'Please enter a name for your new custom category (or switch to an existing category).';
+        errorEl.hidden = false;
+        document.getElementById('medNewCategoryNameInput').focus();
+        return;
+      }
+
+      const formattedCatName =
+        rawNewCatName.charAt(0).toUpperCase() + rawNewCatName.slice(1);
+      const existingSameName = getAllCategories().find(
+        (c) => c.title.toLowerCase() === formattedCatName.toLowerCase()
+      );
+
+      if (existingSameName) {
+        targetCategoryId = existingSameName.id;
+        targetCatTitle = existingSameName.title;
+      } else {
+        const specVal = document.getElementById('medNewCategorySpecialtySelect').value;
+        const specs =
+          specVal === 'surgery'
+            ? ['surgery']
+            : specVal === 'dermatology'
+            ? ['dermatology']
+            : ['surgery', 'dermatology'];
+
+        const newCatId = `cat-custom-manual-${Date.now()}`;
+        const newCategory = {
+          id: newCatId,
+          title: formattedCatName,
+          subtitle: 'Custom Doctor Category — Clinic & Medical Rep Additions',
+          specialties: specs,
+          icon: 'folder',
+          medicines: []
+        };
+        state.customCategories.push(newCategory);
+        targetCategoryId = newCatId;
+        targetCatTitle = formattedCatName;
+        createdNewCategory = true;
+      }
+    } else {
+      targetCategoryId = document.getElementById('medCategorySelect').value;
+      const targetCat = findCategoryById(targetCategoryId);
+      if (!targetCat) {
+        errorEl.textContent = 'Please select a category for this medicine.';
+        errorEl.hidden = false;
+        return;
+      }
+      targetCatTitle = targetCat.title;
+    }
+
     errorEl.hidden = true;
 
     const forms =
@@ -1448,15 +1886,24 @@
       isDoctorAdded: true
     };
 
-    if (!state.customMedicinesByCategory[activeCategoryId]) {
-      state.customMedicinesByCategory[activeCategoryId] = [];
+    if (!state.customMedicinesByCategory[targetCategoryId]) {
+      state.customMedicinesByCategory[targetCategoryId] = [];
     }
-    state.customMedicinesByCategory[activeCategoryId].push(newMed);
+    state.customMedicinesByCategory[targetCategoryId].push(newMed);
+
+    if (autoFav && !state.favorites.includes(newMed.id)) {
+      state.favorites.unshift(newMed.id);
+    }
+
     saveState();
 
     closeAddMedicineModal();
-    refreshCurrentView();
-    showToast(`Added "${brandName}" to category permanently.`);
+    openCategory(targetCategoryId);
+    showToast(
+      createdNewCategory
+        ? `Created custom category "${targetCatTitle}" and added "${brandName}"!`
+        : `Added "${brandName}" under "${targetCatTitle}" permanently.`
+    );
   }
 
   // ==========================================================================
@@ -1472,12 +1919,16 @@
 
   function openExportModal() {
     const favCount = state.favorites.filter((id) => Boolean(findMedicineById(id))).length;
+    const favCatCount = state.favoriteCategories.filter((id) =>
+      Boolean(findCategoryById(id))
+    ).length;
     const customCatCount = state.customCategories.length;
     const customMedCount = getCustomAddedMedicinesCount();
     const notesCount = Object.values(state.doctorNotes).filter((v) => String(v).trim()).length;
 
     document.getElementById('exportSummaryBox').innerHTML = `
-      <div><strong>&#9733; Starred Favorites:</strong> ${favCount} medicines</div>
+      <div><strong>&#9733; Favorite Categories:</strong> ${favCatCount} categories</div>
+      <div><strong>&#9733; Starred Medicines:</strong> ${favCount} medicines</div>
       <div><strong>&#128193; Custom Categories Added:</strong> ${customCatCount} categories</div>
       <div><strong>&#10133; Manually Added Medicines:</strong> ${customMedCount} medicines</div>
       <div><strong>&#9998; Saved Doctor Notes:</strong> ${notesCount} notes</div>
@@ -1540,9 +1991,25 @@
       ''
     ];
 
-    // 1. Favorites
+    // 1. Favorite Categories & Favorite Medicines
+    const favCats = state.favoriteCategories
+      .map((id) => findCategoryById(id))
+      .filter(Boolean);
+    lines.push(`1A. MY FAVORITE CATEGORIES (${favCats.length})`);
+    lines.push('--------------------------------------------------------------------');
+    if (favCats.length === 0) {
+      lines.push('No favorite categories pinned yet.');
+    } else {
+      favCats.forEach((cat, idx) => {
+        lines.push(
+          `${idx + 1}. ★ ${cat.title} (${cat.medicines.length} medicines)${cat.isCustom ? ' [Custom]' : ''}`
+        );
+      });
+    }
+    lines.push('');
+
     const favMeds = state.favorites.map((id) => findMedicineById(id)).filter(Boolean);
-    lines.push(`1. MY FAVORITE MEDICINES (${favMeds.length})`);
+    lines.push(`1B. MY FAVORITE INDIVIDUAL MEDICINES (${favMeds.length})`);
     lines.push('--------------------------------------------------------------------');
     if (favMeds.length === 0) {
       lines.push('No starred favorites yet.');
@@ -1616,6 +2083,9 @@
         }
 
         if (Array.isArray(incoming.favorites)) state.favorites = incoming.favorites;
+        if (Array.isArray(incoming.favoriteCategories)) {
+          state.favoriteCategories = incoming.favoriteCategories;
+        }
         if (Array.isArray(incoming.customCategories)) {
           state.customCategories = incoming.customCategories;
         }
@@ -1697,6 +2167,10 @@
       switchView('favorites');
     });
 
+    document.getElementById('openAddMedicineTopBtn').addEventListener('click', () => {
+      openAddMedicineModal(activeCategoryId);
+    });
+
     document.getElementById('openAddCategoryTopBtn').addEventListener('click', () => {
       openAddCategoryModal('');
     });
@@ -1761,13 +2235,89 @@
       });
     });
 
-    // Open "+ Add Medicine to This Category"
+    // Open "+ Add Medicine to This Category" & Toggle Active Category Favorite
     document.getElementById('openAddMedicineBtn').addEventListener('click', () => {
-      openAddMedicineModal();
+      openAddMedicineModal(activeCategoryId);
     });
+
+    document.getElementById('toggleActiveCatFavBtn').addEventListener('click', () => {
+      if (activeCategoryId) toggleFavoriteCategory(activeCategoryId);
+    });
+
+    document.getElementById('openAddFavCategoryBtn').addEventListener('click', () => {
+      openAddCategoryModal('', true);
+    });
+
+    document.getElementById('medCatModeExistingBtn').addEventListener('click', () => {
+      const sel = document.getElementById('medCategorySelect');
+      if (sel && sel.value === '__CREATE_NEW__' && sel.options.length > 1) {
+        sel.selectedIndex = 0;
+      }
+      setAddMedCategoryMode('existing');
+    });
+
+    document.getElementById('medCatModeNewBtn').addEventListener('click', () => {
+      setAddMedCategoryMode('new');
+      document.getElementById('medNewCategoryNameInput').focus();
+    });
+
+    document.getElementById('medCategorySelect').addEventListener('change', (e) => {
+      if (e.target.value === '__CREATE_NEW__') {
+        setAddMedCategoryMode('new');
+        document.getElementById('medNewCategoryNameInput').focus();
+        return;
+      }
+      syncAddMedCategoryCrumb();
+    });
+
+    document
+      .getElementById('medNewCategoryNameInput')
+      .addEventListener('input', syncAddMedCategoryCrumb);
 
     // Delegated clicks inside Main Content & Recently Viewed Bar
     document.body.addEventListener('click', (event) => {
+      const addSameIngBtn = event.target.closest('[data-add-same-ingredient]');
+      if (addSameIngBtn) {
+        event.stopPropagation();
+        const baseMed = findMedicineById(
+          addSameIngBtn.getAttribute('data-add-same-ingredient')
+        );
+        if (baseMed) {
+          openAddMedicineModal(baseMed.categoryId, '', {
+            prefillIngredient: baseMed.activeIngredient,
+            prefillSubGroup: baseMed.subGroup,
+            prefillForms: baseMed.forms,
+            prefillAlternatives: baseMed.brandName
+          });
+        }
+        return;
+      }
+
+      const gridAddMedBtn = event.target.closest('#gridAddMedicineCardBtn');
+      if (gridAddMedBtn) {
+        openAddMedicineModal(activeCategoryId);
+        return;
+      }
+
+      const openAddMedForCatBtn = event.target.closest('[data-open-add-med-cat]');
+      if (openAddMedForCatBtn) {
+        openAddMedicineModal(openAddMedForCatBtn.getAttribute('data-open-add-med-cat'));
+        return;
+      }
+
+      const openAddFavCatBtn = event.target.closest('[data-open-add-fav-cat]');
+      if (openAddFavCatBtn) {
+        openAddCategoryModal('', true);
+        return;
+      }
+
+      const favCatToggleBtn = event.target.closest('[data-toggle-fav-cat]');
+      if (favCatToggleBtn) {
+        event.stopPropagation();
+        toggleFavoriteCategory(favCatToggleBtn.getAttribute('data-toggle-fav-cat'));
+        return;
+      }
+
       const openCatBtn = event.target.closest('[data-open-category]');
       if (openCatBtn) {
         openCategory(openCatBtn.getAttribute('data-open-category'));
@@ -1776,7 +2326,7 @@
 
       const gridAddCatBtn = event.target.closest('#gridAddCategoryCardBtn');
       if (gridAddCatBtn) {
-        openAddCategoryModal('');
+        openAddCategoryModal('', false);
         return;
       }
 
@@ -1873,6 +2423,18 @@
 
     // Add Category Modal Step Navigation
     document.getElementById('closeAddCategoryBtn').addEventListener('click', closeAddCategoryModal);
+    document.getElementById('step1CustomWithMedBtn').addEventListener('click', () => {
+      const q = document.getElementById('newCategoryQueryInput').value.trim();
+      closeAddCategoryModal();
+      openAddMedicineModal(null, '', {
+        startInNewCategoryMode: true,
+        prefillNewCategoryName: q
+      });
+    });
+    document.getElementById('step1DirectCustomBtn').addEventListener('click', () => {
+      const q = document.getElementById('newCategoryQueryInput').value;
+      finalizeCustomBlankCategory(q);
+    });
     document.getElementById('step1ContinueBtn').addEventListener('click', () => {
       const q = document.getElementById('newCategoryQueryInput').value;
       proceedToStep2FromQuery(q);

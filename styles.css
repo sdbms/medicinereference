@@ -330,6 +330,18 @@ a:focus-visible {
   border-color: var(--teal-hover);
 }
 
+.btn-teal-outline {
+  background-color: var(--teal-soft);
+  border-color: var(--teal-primary);
+  color: var(--teal-hover);
+}
+
+.btn-teal-outline:hover {
+  background-color: var(--teal-primary);
+  border-color: var(--teal-primary);
+  color: #FFFFFF;
+}
+
 .btn-utility {
   background-color: var(--bg-card);
   border-color: var(--border-strong);
@@ -541,6 +553,27 @@ a:focus-visible {
   color: var(--teal-hover);
 }
 
+.favorite-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.4rem 0 0.95rem;
+  padding: 0.7rem 1.05rem;
+  background-color: var(--gold-bg);
+  border: 2px solid var(--gold-border);
+  border-left: 7px solid #D97706;
+  border-radius: var(--radius-sm);
+  font-size: 1.32rem;
+  font-weight: 700;
+  color: var(--gold-text);
+}
+
+.fav-section-block {
+  margin-bottom: 2.1rem;
+}
+
 .secondary-group-header {
   margin: 2rem 0 0.9rem;
   padding-bottom: 0.45rem;
@@ -581,6 +614,73 @@ a:focus-visible {
   border-color: var(--teal-primary);
   background: linear-gradient(180deg, #FFFFFF 0%, #F0FDFA 100%);
   border-width: 2.5px;
+}
+
+.category-card.fav-cat-highlight {
+  border-color: #D97706;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFFBEB 100%);
+  border-width: 2.5px;
+}
+
+.cat-card-open-area {
+  background: transparent;
+  border: none;
+  padding: 0;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cat-card-open-area:hover .cat-card-title {
+  color: var(--teal-primary);
+  text-decoration: underline;
+}
+
+.fav-cat-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background-color: var(--gold-active-bg);
+  border: 1px solid var(--gold-border);
+  color: var(--gold-text);
+  font-size: 0.98rem;
+  font-weight: 700;
+  margin-bottom: 0.45rem;
+  margin-right: 0.35rem;
+}
+
+.cat-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.btn-fav-cat {
+  min-height: 52px;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.15s ease;
+}
+
+.btn-fav-cat:hover {
+  border-color: var(--gold-border);
+  background-color: var(--gold-bg);
+}
+
+.btn-fav-cat.is-saved {
+  background-color: var(--gold-active-bg);
+  border-color: #D97706;
+  color: var(--gold-text);
 }
 
 .cat-card-top {
@@ -1105,6 +1205,27 @@ a:focus-visible {
   font-weight: 700;
 }
 
+.btn-add-sub-pill {
+  min-height: 52px;
+  padding: 0.4rem 0.95rem;
+  border-radius: 8px;
+  background-color: var(--teal-soft);
+  border: 2px dashed var(--teal-primary);
+  color: var(--teal-hover);
+  font-size: 1.08rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.14s ease;
+}
+
+.btn-add-sub-pill:hover {
+  background-color: var(--teal-primary);
+  border-style: solid;
+  color: #FFFFFF;
+}
+
 .med-drawer-safety {
   margin-top: 0.8rem;
   padding: 0.95rem 1.1rem;
@@ -1385,9 +1506,35 @@ a:focus-visible {
   color: var(--text-secondary);
 }
 
-.step1-input-row {
+.fav-category-check-card {
   display: flex;
-  gap: 0.7rem;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0.95rem 0 1.05rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--gold-bg);
+  border: 2px solid var(--gold-border);
+  color: var(--gold-text);
+  cursor: pointer;
+}
+
+.fav-checkbox-large {
+  width: 26px;
+  height: 26px;
+  accent-color: #D97706;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.fav-check-text {
+  font-size: 1.15rem;
+  line-height: 1.4;
+}
+
+.step1-buttons-row {
+  display: flex;
+  gap: 0.75rem;
   flex-wrap: wrap;
   margin-bottom: 1.1rem;
 }
@@ -1404,9 +1551,54 @@ a:focus-visible {
   font-size: 1.2rem;
 }
 
+.form-select-large {
+  width: 100%;
+  min-height: 58px;
+  padding: 0.65rem 1rem;
+  border: 2px solid var(--teal-primary);
+  border-radius: var(--radius-sm);
+  background-color: var(--teal-soft);
+  color: var(--text-primary);
+  font-size: 1.22rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .form-input-large:focus,
+.form-select-large:focus,
 .form-textarea:focus {
   border-color: var(--teal-primary);
+}
+
+.add-med-bottom-card {
+  margin-top: 1.25rem;
+  width: 100%;
+  min-height: 76px;
+  padding: 1.15rem 1.4rem;
+  border-radius: var(--radius-md);
+  border: 3px dashed var(--teal-primary);
+  background-color: var(--teal-soft);
+  color: var(--teal-hover);
+  font-size: 1.32rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  transition: background-color 0.15s ease, border-style 0.15s ease;
+}
+
+.add-med-bottom-card:hover {
+  background-color: #CCFBF1;
+  border-style: solid;
+}
+
+.empty-state-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
 }
 
 .form-textarea {
@@ -1562,7 +1754,42 @@ a:focus-visible {
   color: var(--text-secondary);
 }
 
-/* Add Medicine Form */
+/* Add Medicine Form & Category Destination Switcher */
+.cat-mode-box {
+  padding: 1.1rem 1.2rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-page);
+  border: 2px solid var(--border-strong);
+  margin-bottom: 1.25rem;
+}
+
+.cat-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.cat-mode-tabs .btn-toggle {
+  flex: 1 1 240px;
+}
+
+.cat-mode-tabs .btn-toggle.active {
+  background-color: var(--teal-primary);
+  border-color: var(--teal-primary);
+  color: #FFFFFF;
+}
+
+.cat-mode-panel {
+  padding-top: 0.25rem;
+}
+
+.form-optional-hint {
+  font-weight: 400;
+  font-size: 1.04rem;
+  color: var(--text-muted);
+}
 .form-group {
   margin-bottom: 1.1rem;
 }
